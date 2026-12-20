@@ -70,7 +70,7 @@ namespace Spork
     public sealed class SporkClient : IDisposable
     {
         /// <summary>SDK version sent in the User-Agent header.</summary>
-        public const string SdkVersion = "0.1.0";
+        public const string SdkVersion = "0.3.0";
         private const string SdkHeader = "spork-dotnet/" + SdkVersion;
 
         private static readonly HashSet<string> IdempotentToolPaths = new HashSet<string>(StringComparer.Ordinal)

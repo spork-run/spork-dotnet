@@ -11,11 +11,11 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 
     <PackageId>Spork.Run</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Authors>Spork</Authors>
     <Description>Official .NET SDK for the Spork API (spork.run): screenshots, HTML to PDF, URL to Markdown/JSON, background removal, image transforms, Whisper transcription and FLUX image generation behind one API key. Pay-as-you-go credits.</Description>
     <PackageTags>spork;screenshot;html-to-pdf;pdf;markdown;scraping;background-removal;whisper;transcription;image;api;sdk</PackageTags>
-    <PackageProjectUrl>https://spork.run/sdk</PackageProjectUrl>
+    <PackageProjectUrl>https://spork.run/sdk/dotnet</PackageProjectUrl>
     <RepositoryUrl>https://github.com/spork-run/spork-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

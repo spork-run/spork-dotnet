@@ -1,7 +1,16 @@
-# spork-dotnet
+# Spork.Run (.NET)
 
 [![CI](https://github.com/spork-run/spork-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/spork-run/spork-dotnet/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/Spork.Run?color=2557d6)](https://www.nuget.org/packages/Spork.Run)
+[![Dependencies](https://img.shields.io/badge/dependencies-System.Text.Json-2557d6.svg)](https://spork.run/sdk/dotnet)
+[![.NET](https://img.shields.io/badge/.NET-8%2B%20%C2%B7%20Framework%204.6.2%2B%20%C2%B7%20netstandard2.0-141413.svg)](https://spork.run/sdk/dotnet)
 [![License: MIT](https://img.shields.io/badge/license-MIT-16a34a.svg)](./LICENSE)
+
+<p>
+  <a href="https://spork.run/sdk/dotnet">
+    <img src="https://spork.run/og/sdk-dotnet.png" alt="Spork .NET SDK (Spork.Run)" width="720" />
+  </a>
+</p>
 
 .NET SDK for the [Spork API](https://spork.run): **HTML to PDF**, **website screenshots**, **URL to Markdown**, **structured JSON extraction**, **background removal**, **image transforms**, **Whisper audio transcription (SRT/VTT)** and **FLUX.2 image generation**, all on one prepaid credit balance.
 
@@ -181,6 +190,7 @@ dotnet test
 
 ## Links
 
+- SDK page: https://spork.run/sdk/dotnet
 - API docs: https://spork.run/docs
 - OpenAPI: https://api.spork.run/openapi.json
 - Other SDKs: [TypeScript](https://github.com/spork-run/spork-js) · [Python](https://github.com/spork-run/spork-python) · [Go](https://github.com/spork-run/spork-go) · [PHP](https://github.com/spork-run/spork-php) · [Ruby](https://github.com/spork-run/spork-ruby) · [Rust](https://github.com/spork-run/spork-rust)

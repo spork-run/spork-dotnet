@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish Spork.Run to NuGet (Trusted Publishing)
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(grep -oP '(?<=<Version>)[^<]+' src/Spork/Spork.csproj)
+          [ "$tag" = "$pkg" ] || { echo "tag $tag != csproj $pkg"; exit 1; }
+      - run: dotnet test tests/Spork.Tests -c Release -p:SporkTestTfm=net8.0
+      - run: dotnet pack src/Spork -c Release -o out
+      - name: NuGet login (OIDC short-lived key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
