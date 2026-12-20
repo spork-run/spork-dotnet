@@ -10,7 +10,7 @@ You don't need PuppeteerSharp, Playwright, headless Chrome, wkhtmltopdf or Image
 - **Runs everywhere:** targets `netstandard2.0`, so it works on .NET 10/9/8, .NET Framework 4.6.2+, Unity and Xamarin/MAUI. The only dependency is `System.Text.Json`.
 - **Typed API:** request and response classes plus constants are generated from `https://api.spork.run/openapi.json` (`scripts/generate.py`).
 - **Bring your own HttpClient:** works with `IHttpClientFactory`, Polly or OpenTelemetry handlers. The SDK never touches the client's default headers.
-- **Safe retries:** retries `429` (numeric and HTTP-date `Retry-After` up to 30 s), `502`/`503`/`504` and network errors with jitter. It only retries `GET`s or calls that carry an `Idempotency-Key`, so a paid call is never charged twice.
+- **Safe retries:** retries `429` (numeric and HTTP-date `Retry-After` up to 30 s), `502`/`503`/`504`, timeouts and network errors with jitter. It only retries `GET`/`DELETE` or calls that carry an `Idempotency-Key`, so a paid call is never charged twice.
 - **Webhooks:** verifies [Standard Webhooks](https://www.standardwebhooks.com/) signatures in constant time and parses the event envelope.
 
 ## Install
@@ -73,6 +73,15 @@ builder.Services.AddSingleton(sp => new SporkClient(new SporkClientOptions
 var bytes = await File.ReadAllBytesAsync("product.jpg");
 var cutout = await spork.RemoveBackgroundFileBinaryAsync(bytes, "product.jpg", "image/jpeg");
 
+// Streams and paths work too, plus the second file some tools accept
+// (bg_image_file for background removal, watermark_file for image transforms).
+var photo = await SporkFile.FromPathAsync("product.jpg");            // content type from the extension
+await using var logoStream = File.OpenRead("logo.png");
+var logo = await SporkFile.FromStreamAsync(logoStream, "logo.png");
+var branded = await spork.ImageTransformFileBinaryAsync(photo,
+    new TransformImageRequest { WatermarkPosition = WatermarkPositions.BottomRight }, watermark: logo);
+Console.WriteLine($"{branded.CreditsCharged} credits, {branded.CreditsRemaining} left");
+
 var key = SporkClient.NewIdempotencyKey(); // reuse the same key on retry
 try
 {
@@ -88,9 +97,21 @@ catch (SporkApiException e) when (e.IsRateLimited)
 {
     await Task.Delay(TimeSpan.FromSeconds(e.RetryAfterSeconds ?? 1));
 }
+catch (SporkApiException e)
+{
+    // e.Error is the typed body: JobId, CreditsRefunded, RequiredCredits, CapCredits, LimitScope, ...
+    Console.WriteLine($"{e.Code} (request {e.RequestId}, refunded {e.Error?.CreditsRefunded ?? 0})");
+}
 ```
 
 Set `AutoIdempotencyKey = true` in `SporkClientOptions` to give every tool call a key automatically, which makes them all safe to retry.
+
+## Paging through jobs
+
+```csharp
+await foreach (var job in spork.ListAllJobsAsync(new ListJobsParams { Tool = Tools.Screenshot }))
+    Console.WriteLine($"{job.JobId} {job.Status} {job.CreditsUsed}");
+```
 
 ## Batching
 
@@ -118,7 +139,11 @@ app.MapPost("/webhooks/spork", async (HttpRequest req) =>
     {
         var evt = SporkWebhooks.ParseEvent(ms.ToArray(), name => req.Headers[name].ToString(),
             builder.Configuration["Spork:WebhookSecret"]!);
-        if (evt.Event == "job.succeeded") Console.WriteLine($"{evt.Data?.JobId} -> {evt.Data?.Url}");
+        if (evt.Event == WebhookEvents.JobSucceeded && evt.Data?.Tool == Tools.Screenshot)
+        {
+            var shot = evt.DataAs<ScreenshotWebsiteResponse>(); // the tool's full JSON response
+            Console.WriteLine($"{shot?.JobId} -> {shot?.Url}");
+        }
         return Results.Ok();
     }
     catch (SporkWebhookSignatureException)
@@ -141,7 +166,7 @@ app.MapPost("/webhooks/spork", async (HttpRequest req) =>
 | Transcription | `Transcribe[File][Raw]Async` | `POST /v1/transcribe` |
 | Image generation | `GenerateImageAsync`, `GenerateImageBinaryAsync` | `POST /v1/image-generate` |
 | Account (free) | `GetBalanceAsync`, `EstimateCostAsync`, `GetUsageAsync`, `GetBillingPacksAsync` | `/v1/balance`, `/v1/estimate`, `/v1/usage`, `/v1/billing/packs` |
-| Jobs (free) | `ListJobsAsync`, `GetJobAsync`, `DownloadJobAsync`, `DeleteJobAsync` | `/v1/jobs` |
+| Jobs (free) | `ListJobsAsync`, `ListAllJobsAsync`, `GetJobAsync`, `DownloadJobAsync`, `DeleteJobAsync` | `/v1/jobs` |
 | Webhooks | `GetWebhookSecretAsync`, `RotateWebhookSecretAsync`, `TestWebhookAsync`, `ListWebhookDeliveriesAsync` | `/v1/webhooks/*` |
 
 Failures and detected anti-bot blocks are refunded automatically. Credit packs are valid for 12 months, and every top-up extends that by 365 days.

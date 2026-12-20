@@ -1979,4 +1979,74 @@ namespace Spork
         [JsonPropertyName("created_at")]
         public string CreatedAt { get; set; } = "";
     }
+
+    public sealed class TestWebhookRequest
+    {
+        /// <summary>Public https:// webhook URL to test with a signed ping.</summary>
+        [JsonPropertyName("webhook_url")]
+        public string? WebhookUrl { get; set; }
+
+        /// <summary>Optional webhook payload format: "auto" (default, detects Slack/Discord/Telegram/Teams/Google Chat/ntfy by host), "spork" (signed JSON envelope), "slack", "discord", "telegram", "teams", "google_chat", "mattermost", or "ntfy".</summary>
+        [JsonPropertyName("webhook_format")]
+        public string? WebhookFormat { get; set; }
+    }
+
+    public sealed class ErrorResponse
+    {
+        /// <summary>Machine-readable error code.</summary>
+        [JsonPropertyName("error")]
+        public string Error { get; set; } = "";
+
+        /// <summary>Human-readable error explanation.</summary>
+        [JsonPropertyName("message")]
+        public string Message { get; set; } = "";
+
+        /// <summary>Job identifier associated with the error, if a job was created.</summary>
+        [JsonPropertyName("job_id")]
+        public string? JobId { get; set; }
+
+        /// <summary>Credits charged (always 0 on refunded failures).</summary>
+        [JsonPropertyName("credits_used")]
+        public long? CreditsUsed { get; set; }
+
+        /// <summary>Credits automatically refunded to the workspace balance.</summary>
+        [JsonPropertyName("credits_refunded")]
+        public long? CreditsRefunded { get; set; }
+
+        /// <summary>Current workspace credit balance after refund.</summary>
+        [JsonPropertyName("balance_remaining")]
+        public long? BalanceRemaining { get; set; }
+
+        /// <summary>Minimum credits required for the attempted call.</summary>
+        [JsonPropertyName("required_credits")]
+        public long? RequiredCredits { get; set; }
+
+        /// <summary>Current spendable credit balance when 402 is returned.</summary>
+        [JsonPropertyName("balance_credits")]
+        public long? BalanceCredits { get; set; }
+
+        /// <summary>Configured per-call or daily credit cap that blocked the call.</summary>
+        [JsonPropertyName("cap_credits")]
+        public long? CapCredits { get; set; }
+
+        /// <summary>Estimated credits for the call that exceeded a spend cap.</summary>
+        [JsonPropertyName("requested_credits")]
+        public long? RequestedCredits { get; set; }
+
+        /// <summary>Number of in-flight jobs when a concurrency cap was hit.</summary>
+        [JsonPropertyName("active_jobs")]
+        public long? ActiveJobs { get; set; }
+
+        /// <summary>Workspace concurrency limit for the triggered scope.</summary>
+        [JsonPropertyName("max_concurrent")]
+        public long? MaxConcurrent { get; set; }
+
+        /// <summary>Which concurrency pool hit its limit: total or browser.</summary>
+        [JsonPropertyName("limit_scope")]
+        public string? LimitScope { get; set; }
+
+        /// <summary>Seconds to wait before retrying after a 429 response.</summary>
+        [JsonPropertyName("retry_after_seconds")]
+        public long? RetryAfterSeconds { get; set; }
+    }
 }

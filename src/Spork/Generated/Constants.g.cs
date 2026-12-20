@@ -155,4 +155,76 @@ namespace Spork
         public const string Srt = "srt";
         public const string Vtt = "vtt";
     }
+
+    /// <summary>Known values for <c>webhook_format</c>. New values may be added by the API.</summary>
+    public static class WebhookFormats
+    {
+        public const string Auto = "auto";
+        public const string Spork = "spork";
+        public const string Slack = "slack";
+        public const string Discord = "discord";
+        public const string Telegram = "telegram";
+        public const string Teams = "teams";
+        public const string GoogleChat = "google_chat";
+        public const string Mattermost = "mattermost";
+        public const string Ntfy = "ntfy";
+    }
+
+    /// <summary>Known values for <c>resolution</c>. New values may be added by the API.</summary>
+    public static class Resolutions
+    {
+        public const string Standard = "standard";
+        public const string Hd = "hd";
+    }
+
+    /// <summary>Known values for <c>media</c>. New values may be added by the API.</summary>
+    public static class MediaTypes
+    {
+        public const string Screen = "screen";
+        public const string Print = "print";
+    }
+
+    /// <summary>Known values for <c>watermark_position</c>. New values may be added by the API.</summary>
+    public static class WatermarkPositions
+    {
+        public const string TopLeft = "top-left";
+        public const string TopRight = "top-right";
+        public const string BottomLeft = "bottom-left";
+        public const string BottomRight = "bottom-right";
+        public const string Center = "center";
+        public const string Tile = "tile";
+    }
+
+    /// <summary>Known values for <c>size</c>. New values may be added by the API.</summary>
+    public static class BgRemoveSizes
+    {
+        public const string Preview = "preview";
+        public const string Small = "small";
+        public const string Regular = "regular";
+        public const string Medium = "medium";
+        public const string Hd = "hd";
+        public const string Full = "full";
+        public const string Size4K = "4k";
+        public const string Size50MP = "50MP";
+        public const string Auto = "auto";
+    }
+
+    /// <summary>Known values for <c>type</c>. New values may be added by the API.</summary>
+    public static class BgRemoveSubjects
+    {
+        public const string Auto = "auto";
+        public const string Person = "person";
+        public const string Product = "product";
+        public const string Car = "car";
+        public const string Animal = "animal";
+        public const string Graphic = "graphic";
+        public const string Transportation = "transportation";
+    }
+
+    /// <summary>Known values for <c>tier</c>. New values may be added by the API.</summary>
+    public static class Tiers
+    {
+        public const string Free = "free";
+        public const string Paid = "paid";
+    }
 }

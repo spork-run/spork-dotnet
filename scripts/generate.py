@@ -24,7 +24,7 @@ MODELS = [
     'TranscribeAudioRequest', 'TranscribeAudioResponse',
     'GenerateImageRequest', 'GenerateImageResponse',
     'WebhookSecretResponse', 'RotateWebhookSecretResponse', 'TestWebhookResponse',
-    'ListWebhookDeliveriesResponse',
+    'ListWebhookDeliveriesResponse', 'TestWebhookRequest', 'ErrorResponse',
 ]
 
 ENDPOINTS = [
@@ -52,6 +52,13 @@ ENUMS = [
     ('TranscribeTasks', 'TranscribeAudioRequest.task'),
     ('TranscribeTimestamps', 'TranscribeAudioRequest.timestamps'),
     ('TranscribeFormats', 'TranscribeAudioRequest.response_format'),
+    ('WebhookFormats', 'TestWebhookRequest.webhook_format'),
+    ('Resolutions', 'GenerateImageRequest.resolution'),
+    ('MediaTypes', 'HtmlToPdfRequest.media'),
+    ('WatermarkPositions', 'TransformImageRequest.watermark_position'),
+    ('BgRemoveSizes', 'RemoveBackgroundRequest.size'),
+    ('BgRemoveSubjects', 'RemoveBackgroundRequest.type'),
+    ('Tiers', 'GetBalanceResponse.tier'),
 ]
 
 # Inline objects that are identical across requests get one shared class.
@@ -78,7 +85,8 @@ def pascal(name):
 
 def const_name(value):
     special = {'webp': 'WebP', 'domcontentloaded': 'DomContentLoaded', 'networkidle0': 'NetworkIdle0',
-               'networkidle2': 'NetworkIdle2', 'klein-4b': 'Klein4B', 'klein-9b': 'Klein9B'}
+               'networkidle2': 'NetworkIdle2', 'klein-4b': 'Klein4B', 'klein-9b': 'Klein9B',
+               '4k': 'Size4K', '50MP': 'Size50MP'}
     if ':' in value:
         a, b = value.split(':')
         return f'Ratio{a}x{b}'

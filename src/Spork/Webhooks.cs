@@ -19,7 +19,7 @@ namespace Spork
         [JsonPropertyName("id")]
         public string? Id { get; set; }
 
-        /// <summary><c>job.succeeded</c> or <c>webhook.test</c>.</summary>
+        /// <summary>One of <see cref="WebhookEvents"/>: <c>job.succeeded</c> or <c>webhook.test</c>.</summary>
         [JsonPropertyName("event")]
         public string Event { get; set; } = "";
 
@@ -30,36 +30,75 @@ namespace Spork
         /// <summary>Event payload.</summary>
         [JsonPropertyName("data")]
         public WebhookEventData? Data { get; set; }
+
+        /// <summary>
+        /// Re-read <see cref="Data"/> as a typed model. For <c>job.succeeded</c> the payload is the tool's JSON
+        /// response plus <c>tool</c>, so e.g. <c>evt.DataAs&lt;ScreenshotWebsiteResponse&gt;()</c> gives every
+        /// tool-specific field.
+        /// </summary>
+        public T? DataAs<T>() where T : class
+        {
+            if (Data == null) return null;
+            var raw = JsonSerializer.SerializeToUtf8Bytes(Data, SporkClient.Json);
+            return JsonSerializer.Deserialize<T>(raw, SporkClient.Json);
+        }
     }
 
-    /// <summary>Payload of a webhook event. Unknown fields are kept in <see cref="Extra"/>.</summary>
+    /// <summary>Event types sent in <see cref="WebhookEvent.Event"/>. New values may be added by the API.</summary>
+    public static class WebhookEvents
+    {
+        /// <summary>A tool call that carried <c>webhook_url</c> finished successfully.</summary>
+        public const string JobSucceeded = "job.succeeded";
+
+        /// <summary>A ping sent by <see cref="SporkClient.TestWebhookAsync(string, string?, System.Threading.CancellationToken)"/>.</summary>
+        public const string WebhookTest = "webhook.test";
+    }
+
+    /// <summary>
+    /// Payload of a webhook event: for <c>job.succeeded</c>, the tool's JSON response plus <c>tool</c>;
+    /// for <c>webhook.test</c>, <c>message</c> and <c>account_id</c>. Other fields are kept in <see cref="Extra"/>.
+    /// </summary>
     public sealed class WebhookEventData
     {
         [JsonPropertyName("job_id")]
         public string? JobId { get; set; }
 
+        /// <summary>Tool slug, one of <see cref="Tools"/>.</summary>
         [JsonPropertyName("tool")]
         public string? Tool { get; set; }
 
         [JsonPropertyName("status")]
         public string? Status { get; set; }
 
-        /// <summary>Signed 24-hour result URL, when the job produced a file.</summary>
+        /// <summary>Signed 24-hour result URL, when the job stored a file.</summary>
         [JsonPropertyName("url")]
         public string? Url { get; set; }
 
         [JsonPropertyName("expires_at")]
         public string? ExpiresAt { get; set; }
 
-        [JsonPropertyName("credits_charged")]
-        public long? CreditsCharged { get; set; }
+        [JsonPropertyName("content_type")]
+        public string? ContentType { get; set; }
 
         [JsonPropertyName("credits_used")]
         public long? CreditsUsed { get; set; }
 
+        /// <summary>Spendable credits after the job.</summary>
+        [JsonPropertyName("balance_remaining")]
+        public long? BalanceRemaining { get; set; }
+
         [JsonPropertyName("latency_ms")]
         public double? LatencyMs { get; set; }
 
+        /// <summary><c>webhook.test</c> only: the ping message.</summary>
+        [JsonPropertyName("message")]
+        public string? Message { get; set; }
+
+        /// <summary><c>webhook.test</c> only: your account ID.</summary>
+        [JsonPropertyName("account_id")]
+        public string? AccountId { get; set; }
+
+        /// <summary>Tool-specific and future fields.</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Extra { get; set; }
     }

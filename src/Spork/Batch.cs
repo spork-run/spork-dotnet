@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -38,7 +39,7 @@ namespace Spork
                     if (Interlocked.CompareExchange(ref first, ex, null) == null) cts.Cancel();
                 }
             }, cts.Token).ConfigureAwait(false);
-            if (first != null) throw first;
+            if (first != null) ExceptionDispatchInfo.Capture(first).Throw(); // keep the worker's stack trace
             cancellationToken.ThrowIfCancellationRequested();
             return results;
         }

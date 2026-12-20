@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -166,6 +167,25 @@ namespace Spork
             return SendJsonAsync<ListJobsResponse>(HttpMethod.Get, Endpoints.Jobs + q, null, null, null, cancellationToken);
         }
 
+        /// <summary>
+        /// Enumerate every job matching <paramref name="parameters"/>, newest first, fetching pages lazily
+        /// (<c>Limit</c> is the page size; <c>Cursor</c> is the starting point).
+        /// </summary>
+        public async IAsyncEnumerable<ListJobsJob> ListAllJobsAsync(ListJobsParams? parameters = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var page = new ListJobsParams { Limit = parameters?.Limit, Tool = parameters?.Tool, Status = parameters?.Status, Cursor = parameters?.Cursor };
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (true)
+            {
+                var r = await ListJobsAsync(page, cancellationToken).ConfigureAwait(false);
+                foreach (var job in r.Jobs) yield return job;
+                var next = r.NextCursor;
+                // Stop on the last page, and guard against a cursor that does not advance.
+                if (string.IsNullOrEmpty(next) || r.Jobs.Count == 0 || !seen.Add(next!)) yield break;
+                page.Cursor = next;
+            }
+        }
+
         /// <summary>Inspect a job and mint a fresh 24-hour download URL.</summary>
         public Task<GetJobResponse> GetJobAsync(string jobId, CancellationToken cancellationToken = default)
             => SendJsonAsync<GetJobResponse>(HttpMethod.Get, JobPath(jobId), null, null, null, cancellationToken);
@@ -201,11 +221,22 @@ namespace Spork
 
         /// <summary>Remove the background from an uploaded file. Other request fields are sent as form fields.</summary>
         public Task<RemoveBackgroundResponse> RemoveBackgroundFileAsync(byte[] file, string fileName, string? contentType = null, RemoveBackgroundRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
-            => SendMultipartJsonAsync<RemoveBackgroundResponse>(Endpoints.BgRemove, "image_file", file, fileName, contentType, fields, "json", options, cancellationToken);
+            => RemoveBackgroundFileAsync(new SporkFile(file, fileName, contentType), fields, null, options, cancellationToken);
 
-        /// <summary>Remove the background from an uploaded file and return the PNG bytes.</summary>
+        /// <summary>Remove the background from an uploaded file and return the image bytes.</summary>
         public Task<BinaryResult> RemoveBackgroundFileBinaryAsync(byte[] file, string fileName, string? contentType = null, RemoveBackgroundRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
-            => SendMultipartBinaryAsync(Endpoints.BgRemove, "image_file", file, fileName, contentType, fields, "binary", "application/octet-stream, image/*", options, cancellationToken);
+            => RemoveBackgroundFileBinaryAsync(new SporkFile(file, fileName, contentType), fields, null, options, cancellationToken);
+
+        /// <summary>Remove the background from an uploaded image, optionally compositing it onto an uploaded background image (<c>bg_image_file</c>).</summary>
+        /// <param name="image">The image (<c>image_file</c>). Use <see cref="SporkFile.FromStreamAsync"/> or <see cref="SporkFile.FromPathAsync"/> for streams and files.</param>
+        /// <param name="fields">Other request fields, sent as form fields.</param>
+        /// <param name="backgroundImage">Optional replacement background (<c>bg_image_file</c>).</param>
+        public Task<RemoveBackgroundResponse> RemoveBackgroundFileAsync(SporkFile image, RemoveBackgroundRequest? fields = null, SporkFile? backgroundImage = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+            => SendMultipartJsonAsync<RemoveBackgroundResponse>(Endpoints.BgRemove, Files("image_file", image, "bg_image_file", backgroundImage), fields, "json", options, cancellationToken);
+
+        /// <summary>Like <see cref="RemoveBackgroundFileAsync(SporkFile, RemoveBackgroundRequest?, SporkFile?, RequestOptions?, CancellationToken)"/> but returns the image bytes.</summary>
+        public Task<BinaryResult> RemoveBackgroundFileBinaryAsync(SporkFile image, RemoveBackgroundRequest? fields = null, SporkFile? backgroundImage = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+            => SendMultipartBinaryAsync(Endpoints.BgRemove, Files("image_file", image, "bg_image_file", backgroundImage), fields, "binary", "application/octet-stream, image/*", options, cancellationToken);
 
         /// <summary>Resize, crop, convert, compress or watermark an image.</summary>
         public Task<TransformImageResponse> ImageTransformAsync(TransformImageRequest request, RequestOptions? options = null, CancellationToken cancellationToken = default)
@@ -217,11 +248,22 @@ namespace Spork
 
         /// <summary>Transform an uploaded image file.</summary>
         public Task<TransformImageResponse> ImageTransformFileAsync(byte[] file, string fileName, string? contentType = null, TransformImageRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
-            => SendMultipartJsonAsync<TransformImageResponse>(Endpoints.Image, "image_file", file, fileName, contentType, fields, "json", options, cancellationToken);
+            => ImageTransformFileAsync(new SporkFile(file, fileName, contentType), fields, null, options, cancellationToken);
 
         /// <summary>Transform an uploaded image file and return the bytes.</summary>
         public Task<BinaryResult> ImageTransformFileBinaryAsync(byte[] file, string fileName, string? contentType = null, TransformImageRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
-            => SendMultipartBinaryAsync(Endpoints.Image, "image_file", file, fileName, contentType, fields, "binary", "application/octet-stream, image/*", options, cancellationToken);
+            => ImageTransformFileBinaryAsync(new SporkFile(file, fileName, contentType), fields, null, options, cancellationToken);
+
+        /// <summary>Transform an uploaded image, optionally overlaying an uploaded watermark (<c>watermark_file</c>).</summary>
+        /// <param name="image">The image (<c>image_file</c>).</param>
+        /// <param name="fields">Other request fields, sent as form fields.</param>
+        /// <param name="watermark">Optional watermark image (<c>watermark_file</c>); position it with the <c>Watermark*</c> fields.</param>
+        public Task<TransformImageResponse> ImageTransformFileAsync(SporkFile image, TransformImageRequest? fields = null, SporkFile? watermark = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+            => SendMultipartJsonAsync<TransformImageResponse>(Endpoints.Image, Files("image_file", image, "watermark_file", watermark), fields, "json", options, cancellationToken);
+
+        /// <summary>Like <see cref="ImageTransformFileAsync(SporkFile, TransformImageRequest?, SporkFile?, RequestOptions?, CancellationToken)"/> but returns the image bytes.</summary>
+        public Task<BinaryResult> ImageTransformFileBinaryAsync(SporkFile image, TransformImageRequest? fields = null, SporkFile? watermark = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+            => SendMultipartBinaryAsync(Endpoints.Image, Files("image_file", image, "watermark_file", watermark), fields, "binary", "application/octet-stream, image/*", options, cancellationToken);
 
         /// <summary>Render a URL or raw HTML to PDF. Returns a signed result URL.</summary>
         public Task<HtmlToPdfResponse> HtmlToPdfAsync(HtmlToPdfRequest request, RequestOptions? options = null, CancellationToken cancellationToken = default)
@@ -261,13 +303,22 @@ namespace Spork
 
         /// <summary>Transcribe an uploaded audio file.</summary>
         public Task<TranscribeAudioResponse> TranscribeFileAsync(byte[] file, string fileName, string? contentType = null, TranscribeAudioRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
-            => SendMultipartJsonAsync<TranscribeAudioResponse>(Endpoints.Transcribe, "file", file, fileName, contentType, fields, "json", options, cancellationToken);
+            => TranscribeFileAsync(new SporkFile(file, fileName, contentType), fields, options, cancellationToken);
 
         /// <summary>Transcribe an uploaded audio file and return raw text, SRT or VTT.</summary>
-        public async Task<RawTextResult> TranscribeFileRawAsync(byte[] file, string fileName, string? contentType = null, TranscribeAudioRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+        public Task<RawTextResult> TranscribeFileRawAsync(byte[] file, string fileName, string? contentType = null, TranscribeAudioRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+            => TranscribeFileRawAsync(new SporkFile(file, fileName, contentType), fields, options, cancellationToken);
+
+        /// <summary>Transcribe an uploaded audio file (<c>file</c>).</summary>
+        public Task<TranscribeAudioResponse> TranscribeFileAsync(SporkFile audio, TranscribeAudioRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
+            => SendMultipartJsonAsync<TranscribeAudioResponse>(Endpoints.Transcribe, Files("file", audio, null, null), fields, "json", options, cancellationToken);
+
+        /// <summary>Transcribe an uploaded audio file and return raw text, SRT or VTT (set <c>ResponseFormat</c>).</summary>
+        public async Task<RawTextResult> TranscribeFileRawAsync(SporkFile audio, TranscribeAudioRequest? fields = null, RequestOptions? options = null, CancellationToken cancellationToken = default)
         {
+            var files = Files("file", audio, null, null);
             var parts = FormFields(fields);
-            var r = await ExecuteAsync(HttpMethod.Post, Endpoints.Transcribe, () => Multipart("file", file, fileName, contentType, parts, "raw"), "text/plain, text/vtt, application/x-subrip", options, cancellationToken).ConfigureAwait(false);
+            var r = await ExecuteAsync(HttpMethod.Post, Endpoints.Transcribe, () => Multipart(files, parts, "raw"), "text/plain, text/vtt, application/x-subrip", options, cancellationToken).ConfigureAwait(false);
             return DecodeRawText(r);
         }
 
@@ -291,13 +342,16 @@ namespace Spork
 
         /// <summary>Send a signed <c>webhook.test</c> event to a URL.</summary>
         /// <param name="webhookUrl">Your HTTPS receiver.</param>
-        /// <param name="webhookFormat">Optional: <c>spork</c> (default), <c>slack</c>, <c>discord</c>, ...</param>
+        /// <param name="webhookFormat">Optional: one of <see cref="WebhookFormats"/> (default <c>auto</c>).</param>
         public Task<TestWebhookResponse> TestWebhookAsync(string webhookUrl, string? webhookFormat = null, CancellationToken cancellationToken = default)
         {
-            var payload = new Dictionary<string, object> { ["webhook_url"] = webhookUrl };
-            if (!string.IsNullOrEmpty(webhookFormat)) payload["webhook_format"] = webhookFormat!;
-            return SendJsonAsync<TestWebhookResponse>(HttpMethod.Post, Endpoints.WebhookTest, payload, null, null, cancellationToken);
+            if (string.IsNullOrWhiteSpace(webhookUrl)) throw new ArgumentException("webhookUrl must be non-empty.", nameof(webhookUrl));
+            return TestWebhookAsync(new TestWebhookRequest { WebhookUrl = webhookUrl, WebhookFormat = string.IsNullOrEmpty(webhookFormat) ? null : webhookFormat }, cancellationToken);
         }
+
+        /// <summary>Send a signed <c>webhook.test</c> event to a URL.</summary>
+        public Task<TestWebhookResponse> TestWebhookAsync(TestWebhookRequest request, CancellationToken cancellationToken = default)
+            => SendJsonAsync<TestWebhookResponse>(HttpMethod.Post, Endpoints.WebhookTest, Require(request), null, null, cancellationToken);
 
         /// <summary>Recent webhook delivery attempts (1-100, default 25).</summary>
         public Task<ListWebhookDeliveriesResponse> ListWebhookDeliveriesAsync(int limit = 25, CancellationToken cancellationToken = default)
@@ -388,21 +442,45 @@ namespace Spork
 
         private static string CleanHeaderValue(string s) => s.Replace("\"", "").Replace("\r", "").Replace("\n", "");
 
-        internal static HttpContent Multipart(string fileField, byte[] file, string fileName, string? contentType, List<KeyValuePair<string, string>> fields, string mode)
+        /// <summary>
+        /// Multipart file names go in a quoted header. .NET would MIME-encode non-ASCII names
+        /// (<c>=?utf-8?B?...?=</c>), which servers do not decode, so keep them plain ASCII.
+        /// </summary>
+        internal static string SafeFileName(string? name)
+        {
+            var sb = new StringBuilder();
+            foreach (var c in CleanHeaderValue(name ?? ""))
+            {
+                if (c == '\\' || c == '/') sb.Append('_');
+                else if (c < 0x20 || c > 0x7e) sb.Append('_');
+                else sb.Append(c);
+            }
+            var safe = sb.ToString().Trim();
+            return safe.Length == 0 ? "upload" : safe;
+        }
+
+        private static List<KeyValuePair<string, SporkFile>> Files(string field, SporkFile file, string? extraField, SporkFile? extra)
         {
             if (file == null) throw new ArgumentNullException(nameof(file));
+            var list = new List<KeyValuePair<string, SporkFile>> { new KeyValuePair<string, SporkFile>(field, file) };
+            if (extraField != null && extra != null) list.Add(new KeyValuePair<string, SporkFile>(extraField, extra));
+            return list;
+        }
+
+        internal static HttpContent Multipart(List<KeyValuePair<string, SporkFile>> files, List<KeyValuePair<string, string>> fields, string mode)
+        {
             var form = new MultipartFormDataContent();
-            var fileContent = new ByteArrayContent(file);
-            var ct = CleanHeaderValue(string.IsNullOrEmpty(contentType) ? "application/octet-stream" : contentType!);
-            fileContent.Headers.TryAddWithoutValidation("Content-Type", ct);
-            var safeName = CleanHeaderValue(fileName ?? "");
-            if (safeName.Length == 0) safeName = "upload";
-            fileContent.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
+            foreach (var f in files)
             {
-                Name = "\"" + fileField + "\"",
-                FileName = "\"" + safeName + "\"",
-            };
-            form.Add(fileContent);
+                var fileContent = new ByteArrayContent(f.Value.Data);
+                fileContent.Headers.TryAddWithoutValidation("Content-Type", CleanHeaderValue(f.Value.ContentType));
+                fileContent.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
+                {
+                    Name = "\"" + f.Key + "\"",
+                    FileName = "\"" + SafeFileName(f.Value.FileName) + "\"",
+                };
+                form.Add(fileContent);
+            }
             foreach (var kv in fields)
             {
                 var part = new StringContent(kv.Value, Encoding.UTF8);
@@ -438,19 +516,17 @@ namespace Spork
             return DecodeBinary(r);
         }
 
-        private async Task<T> SendMultipartJsonAsync<T>(string path, string fileField, byte[] file, string fileName, string? contentType, object? fields, string mode, RequestOptions? options, CancellationToken ct)
+        private async Task<T> SendMultipartJsonAsync<T>(string path, List<KeyValuePair<string, SporkFile>> files, object? fields, string mode, RequestOptions? options, CancellationToken ct)
         {
-            if (file == null) throw new ArgumentNullException(nameof(file));
             var parts = FormFields(fields);
-            var r = await ExecuteAsync(HttpMethod.Post, path, () => Multipart(fileField, file, fileName, contentType, parts, mode), "application/json", options, ct).ConfigureAwait(false);
+            var r = await ExecuteAsync(HttpMethod.Post, path, () => Multipart(files, parts, mode), "application/json", options, ct).ConfigureAwait(false);
             return DecodeJson<T>(r);
         }
 
-        private async Task<BinaryResult> SendMultipartBinaryAsync(string path, string fileField, byte[] file, string fileName, string? contentType, object? fields, string mode, string accept, RequestOptions? options, CancellationToken ct)
+        private async Task<BinaryResult> SendMultipartBinaryAsync(string path, List<KeyValuePair<string, SporkFile>> files, object? fields, string mode, string accept, RequestOptions? options, CancellationToken ct)
         {
-            if (file == null) throw new ArgumentNullException(nameof(file));
             var parts = FormFields(fields);
-            var r = await ExecuteAsync(HttpMethod.Post, path, () => Multipart(fileField, file, fileName, contentType, parts, mode), accept, options, ct).ConfigureAwait(false);
+            var r = await ExecuteAsync(HttpMethod.Post, path, () => Multipart(files, parts, mode), accept, options, ct).ConfigureAwait(false);
             return DecodeBinary(r);
         }
 
@@ -466,6 +542,8 @@ namespace Spork
                 JobId = Header(headersFrom, "X-Job-Id");
                 CreditsCharged = Header(headersFrom, "X-Credits-Charged");
                 ResultUrl = Header(headersFrom, "X-Result-Url");
+                CreditsRemaining = Header(headersFrom, "X-Credits-Remaining");
+                IdempotentReplay = string.Equals(Header(headersFrom, "Idempotent-Replayed"), "true", StringComparison.OrdinalIgnoreCase);
             }
 
             public int Status { get; }
@@ -476,6 +554,8 @@ namespace Spork
             public string? JobId { get; }
             public string? CreditsCharged { get; }
             public string? ResultUrl { get; }
+            public string? CreditsRemaining { get; }
+            public bool IdempotentReplay { get; }
 
             private static string? Header(HttpResponseMessage r, string name)
             {
@@ -494,7 +574,8 @@ namespace Spork
             if (idemKey.Length == 0 && _autoIdempotencyKey && method == HttpMethod.Post && isTool) idemKey = NewIdempotencyKey();
             if (HasControlChars(idemKey)) throw new ArgumentException("IdempotencyKey must not contain control characters.");
 
-            var canRetry = method == HttpMethod.Get || (idemKey.Length > 0 && isTool);
+            // GET and DELETE are idempotent; a paid POST is only retried when it carries an Idempotency-Key.
+            var canRetry = method == HttpMethod.Get || method == HttpMethod.Delete || (idemKey.Length > 0 && isTool);
             var attempts = canRetry ? 1 + _maxRetries : 1;
             var url = _baseUrl + path;
 
@@ -509,7 +590,7 @@ namespace Spork
                 if (idemKey.Length > 0) req.Headers.TryAddWithoutValidation("Idempotency-Key", idemKey);
                 if (content != null) req.Content = content();
 
-                HttpResponseMessage resp;
+                HttpResponseMessage? resp = null;
                 byte[] body;
                 try
                 {
@@ -518,8 +599,15 @@ namespace Spork
                 }
                 catch (Exception ex) when (canRetry && !last && !ct.IsCancellationRequested && (ex is HttpRequestException || ex is IOException || ex is TaskCanceledException))
                 {
+                    // TaskCanceledException without our token being cancelled is an HttpClient timeout.
+                    resp?.Dispose();
                     await Task.Delay(BackoffDelay(i, null), ct).ConfigureAwait(false);
                     continue;
+                }
+                catch
+                {
+                    resp?.Dispose();
+                    throw;
                 }
 
                 using (resp)
@@ -557,6 +645,7 @@ namespace Spork
         {
             string? code = null, message = null;
             JsonElement? details = null;
+            ErrorResponse? error = null;
             try
             {
                 using var doc = JsonDocument.Parse(r.Body);
@@ -565,9 +654,17 @@ namespace Spork
                 {
                     if (doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String) code = e.GetString();
                     if (doc.RootElement.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String) message = m.GetString();
+                    try
+                    {
+                        error = doc.RootElement.Deserialize<ErrorResponse>(Json);
+                    }
+                    catch (JsonException) { }
+                    catch (InvalidOperationException) { }
                 }
             }
             catch (JsonException) { }
+            var retryAfter = ParseRetryAfter(r.RetryAfter);
+            if (retryAfter == null && error?.RetryAfterSeconds is long bodyRetry && bodyRetry >= 0) retryAfter = (int)Math.Min(int.MaxValue, bodyRetry);
             var rawBody = Encoding.UTF8.GetString(r.Body);
             if (rawBody.Length > 2000) rawBody = rawBody.Substring(0, 2000);
             return new SporkApiException(
@@ -575,9 +672,10 @@ namespace Spork
                 string.IsNullOrEmpty(code) ? "http_" + r.Status.ToString(CultureInfo.InvariantCulture) : code!,
                 string.IsNullOrEmpty(message) ? $"Spork API error (HTTP {r.Status})" : message!,
                 r.RequestId,
-                ParseRetryAfter(r.RetryAfter),
+                retryAfter,
                 details,
-                rawBody);
+                rawBody,
+                error);
         }
 
         internal static T DecodeJson<T>(RawResponse r)
@@ -597,6 +695,9 @@ namespace Spork
         private static int Credits(string? v)
             => int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
 
+        private static long? LongOrNull(string? v)
+            => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : (long?)null;
+
         internal static BinaryResult DecodeBinary(RawResponse r)
         {
             if (r.Status < 200 || r.Status >= 300) throw DecodeError(r);
@@ -606,7 +707,9 @@ namespace Spork
                 ContentType = string.IsNullOrEmpty(r.ContentType) ? "application/octet-stream" : r.ContentType!,
                 JobId = r.JobId,
                 CreditsCharged = Credits(r.CreditsCharged),
-                ResultUrl = r.ResultUrl,
+                ResultUrl = string.IsNullOrEmpty(r.ResultUrl) ? null : r.ResultUrl,
+                CreditsRemaining = LongOrNull(r.CreditsRemaining),
+                IdempotentReplay = r.IdempotentReplay,
             };
         }
 
@@ -619,6 +722,8 @@ namespace Spork
                 ContentType = string.IsNullOrEmpty(r.ContentType) ? "text/plain; charset=utf-8" : r.ContentType!,
                 JobId = r.JobId,
                 CreditsCharged = Credits(r.CreditsCharged),
+                CreditsRemaining = LongOrNull(r.CreditsRemaining),
+                IdempotentReplay = r.IdempotentReplay,
             };
         }
     }

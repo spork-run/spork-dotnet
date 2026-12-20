@@ -229,7 +229,7 @@ namespace Spork.Tests
         [Fact]
         public void ParsesNestedSporkEnvelope()
         {
-            var body = "{\"id\":\"wh_1\",\"event\":\"job.succeeded\",\"timestamp\":\"2026-12-20T00:00:00.000Z\",\"data\":{\"job_id\":\"job_5\",\"tool\":\"screenshot\",\"url\":\"https://cdn.sporkrun.com/z.png\",\"credits_charged\":1,\"latency_ms\":812,\"something_new\":true}}";
+            var body = "{\"id\":\"wh_1\",\"event\":\"job.succeeded\",\"timestamp\":\"2026-12-20T00:00:00.000Z\",\"data\":{\"job_id\":\"job_5\",\"tool\":\"screenshot\",\"url\":\"https://cdn.sporkrun.com/z.png\",\"credits_used\":1,\"balance_remaining\":990,\"latency_ms\":812,\"output_bytes\":1234,\"something_new\":true}}";
             var bytes = Encoding.UTF8.GetBytes(body);
             using var mac = new System.Security.Cryptography.HMACSHA256(Convert.FromBase64String(Secret.Substring(6)));
             var sig = "v1," + Convert.ToBase64String(mac.ComputeHash(Encoding.UTF8.GetBytes($"wh_1.{Ts}.{body}")));
@@ -238,8 +238,14 @@ namespace Spork.Tests
             Assert.Equal("wh_1", evt.Id);
             Assert.Equal("job_5", evt.Data!.JobId);
             Assert.Equal("screenshot", evt.Data.Tool);
-            Assert.Equal(1, evt.Data.CreditsCharged);
+            Assert.Equal(1, evt.Data.CreditsUsed);
+            Assert.Equal(990, evt.Data.BalanceRemaining);
+            Assert.Equal(WebhookEvents.JobSucceeded, evt.Event);
             Assert.True(evt.Data.Extra!["something_new"].GetBoolean());
+            var shot = evt.DataAs<ScreenshotWebsiteResponse>()!;
+            Assert.Equal("job_5", shot.JobId);
+            Assert.Equal(1234, shot.OutputBytes);
+            Assert.Equal(990, shot.BalanceRemaining);
             Assert.Throws<SporkWebhookSignatureException>(() => SporkWebhooks.ParseEvent(bytes, Headers("wh_1", Ts.ToString(), sig), "whsec_other", nowUnixSeconds: Ts));
         }
     }

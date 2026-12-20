@@ -8,7 +8,7 @@ namespace Spork
     public sealed class SporkApiException : Exception
     {
         public SporkApiException(int status, string code, string message, string? requestId = null,
-            int? retryAfterSeconds = null, JsonElement? details = null, string? rawBody = null)
+            int? retryAfterSeconds = null, JsonElement? details = null, string? rawBody = null, ErrorResponse? error = null)
             : base($"spork api error [{status} {code}]: {message}")
         {
             Status = status;
@@ -18,6 +18,7 @@ namespace Spork
             RetryAfterSeconds = retryAfterSeconds;
             Details = details;
             RawBody = rawBody;
+            Error = error;
         }
 
         /// <summary>HTTP status code.</summary>
@@ -41,6 +42,15 @@ namespace Spork
         /// <summary>The raw response body (first 2,000 characters).</summary>
         public string? RawBody { get; }
 
+        /// <summary>
+        /// The typed error body, when the API returned one: refunds (<c>CreditsRefunded</c>), the failed <c>JobId</c>,
+        /// <c>RequiredCredits</c> on 402, spend-cap and concurrency details.
+        /// </summary>
+        public ErrorResponse? Error { get; }
+
+        /// <summary>Job created before the failure, if any (from the error body).</summary>
+        public string? JobId => Error?.JobId;
+
         /// <summary>True for transient failures (429 or 5xx) that are safe to retry with backoff.</summary>
         public bool IsRetryable => Status == 429 || Status == 500 || Status == 502 || Status == 503 || Status == 504;
 
@@ -49,6 +59,9 @@ namespace Spork
 
         /// <summary>True when the workspace ran out of credits (HTTP 402).</summary>
         public bool IsInsufficientCredits => Status == 402;
+
+        /// <summary>True when an API key's per-call or daily spend cap blocked the call (<c>spend_cap_exceeded</c>).</summary>
+        public bool IsSpendCapExceeded => Code == "spend_cap_exceeded";
     }
 
     /// <summary>Raw bytes returned by the <c>*BinaryAsync</c> methods and <see cref="SporkClient.DownloadJobAsync"/>.</summary>
@@ -59,6 +72,12 @@ namespace Spork
         public string? JobId { get; set; }
         public int CreditsCharged { get; set; }
         public string? ResultUrl { get; set; }
+
+        /// <summary>Spendable credits left after this call (<c>X-Credits-Remaining</c>), when the API sent it.</summary>
+        public long? CreditsRemaining { get; set; }
+
+        /// <summary>True when the API replayed a previous result for the same <c>Idempotency-Key</c> (no new charge).</summary>
+        public bool IdempotentReplay { get; set; }
     }
 
     /// <summary>Raw text, SRT or VTT returned by the <c>TranscribeRawAsync</c> methods.</summary>
@@ -68,5 +87,11 @@ namespace Spork
         public string ContentType { get; set; } = "text/plain; charset=utf-8";
         public string? JobId { get; set; }
         public int CreditsCharged { get; set; }
+
+        /// <summary>Spendable credits left after this call (<c>X-Credits-Remaining</c>), when the API sent it.</summary>
+        public long? CreditsRemaining { get; set; }
+
+        /// <summary>True when the API replayed a previous result for the same <c>Idempotency-Key</c> (no new charge).</summary>
+        public bool IdempotentReplay { get; set; }
     }
 }
