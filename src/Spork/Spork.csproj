@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Spork</RootNamespace>
+    <AssemblyName>Spork</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <PackageId>Spork.Run</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Spork</Authors>
+    <Description>Official .NET SDK for the Spork API (spork.run): screenshots, HTML to PDF, URL to Markdown/JSON, background removal, image transforms, Whisper transcription and FLUX image generation behind one API key. Pay-as-you-go credits.</Description>
+    <PackageTags>spork;screenshot;html-to-pdf;pdf;markdown;scraping;background-removal;whisper;transcription;image;api;sdk</PackageTags>
+    <PackageProjectUrl>https://spork.run/sdk</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/spork-run/spork-dotnet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Spork.Tests" />
+  </ItemGroup>
+
+</Project>

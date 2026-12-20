@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        tfm: [net8.0, net10.0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet test tests/Spork.Tests -c Release -p:SporkTestTfm=${{ matrix.tfm }}
+
+  generated-up-to-date:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generated code matches openapi.snapshot.json
+        run: |
+          python3 scripts/generate.py openapi.snapshot.json src/Spork/Generated
+          git diff --exit-code src/Spork/Generated
+      - name: Snapshot matches live api.spork.run/openapi.json
+        run: |
+          curl -sf https://api.spork.run/openapi.json -o /tmp/live.json
+          python3 - <<'PY'
+          import json
+          snap = json.load(open('openapi.snapshot.json'))['components']['schemas']
+          live = json.load(open('/tmp/live.json'))['components']['schemas']
+          diff = [n for n in snap if json.dumps(snap[n], sort_keys=True) != json.dumps(live.get(n), sort_keys=True)]
+          if diff:
+              raise SystemExit('OpenAPI drift, regenerate: ' + ', '.join(diff))
+          print('OK: snapshot matches live OpenAPI')
+          PY
+
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet pack src/Spork -c Release -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: out/*.nupkg
