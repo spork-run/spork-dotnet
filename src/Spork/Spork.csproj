@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <!-- IAsyncEnumerable for ListAllJobsAsync on netstandard2.0; explicit so it flows to net8+ consumers. -->
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
