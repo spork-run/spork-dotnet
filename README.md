@@ -183,7 +183,7 @@ Failures and detected anti-bot blocks are refunded automatically. Credit packs a
 ## Regenerating models
 
 ```bash
-curl -s https://api.spork.run/openapi.json -o openapi.snapshot.json
+node .github/scripts/schema-drift.mjs --update   # refresh openapi.snapshot.json from the live API
 python scripts/generate.py openapi.snapshot.json src/Spork/Generated
 dotnet test
 ```

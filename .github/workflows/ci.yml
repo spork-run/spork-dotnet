@@ -32,18 +32,11 @@ jobs:
         run: |
           python3 scripts/generate.py openapi.snapshot.json src/Spork/Generated
           git diff --exit-code src/Spork/Generated
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Snapshot matches live api.spork.run/openapi.json
-        run: |
-          curl -sf https://api.spork.run/openapi.json -o /tmp/live.json
-          python3 - <<'PY'
-          import json
-          snap = json.load(open('openapi.snapshot.json'))['components']['schemas']
-          live = json.load(open('/tmp/live.json'))['components']['schemas']
-          diff = [n for n in snap if json.dumps(snap[n], sort_keys=True) != json.dumps(live.get(n), sort_keys=True)]
-          if diff:
-              raise SystemExit('OpenAPI drift, regenerate: ' + ', '.join(diff))
-          print('OK: snapshot matches live OpenAPI')
-          PY
+        run: node .github/scripts/schema-drift.mjs
 
   pack:
     runs-on: ubuntu-latest
