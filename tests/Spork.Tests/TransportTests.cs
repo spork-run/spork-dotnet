@@ -66,17 +66,20 @@ namespace Spork.Tests
                 r.Headers.Add("X-Credits-Remaining", "1999");
                 r.Headers.Add("X-Result-Url", "");
                 r.Headers.Add("Idempotent-Replayed", "true");
+                r.Headers.Add("X-Partial-Load", "true");
                 return r;
             });
             var b = await c.ScreenshotBinaryAsync(new ScreenshotWebsiteRequest { Url = "https://example.com", Store = false });
             Assert.Equal(1999, b.CreditsRemaining);
             Assert.True(b.IdempotentReplay);
+            Assert.True(b.PartialLoad);
             Assert.Null(b.ResultUrl);
 
             h.Enqueue(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1 }) });
             var b2 = await c.ScreenshotBinaryAsync(new ScreenshotWebsiteRequest { Url = "https://example.com" });
             Assert.Null(b2.CreditsRemaining);
             Assert.False(b2.IdempotentReplay);
+            Assert.False(b2.PartialLoad);
         }
 
         [Fact]

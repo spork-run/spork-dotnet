@@ -544,6 +544,7 @@ namespace Spork
                 ResultUrl = Header(headersFrom, "X-Result-Url");
                 CreditsRemaining = Header(headersFrom, "X-Credits-Remaining");
                 IdempotentReplay = string.Equals(Header(headersFrom, "Idempotent-Replayed"), "true", StringComparison.OrdinalIgnoreCase);
+                PartialLoad = string.Equals(Header(headersFrom, "X-Partial-Load"), "true", StringComparison.OrdinalIgnoreCase);
             }
 
             public int Status { get; }
@@ -556,6 +557,7 @@ namespace Spork
             public string? ResultUrl { get; }
             public string? CreditsRemaining { get; }
             public bool IdempotentReplay { get; }
+            public bool PartialLoad { get; }
 
             private static string? Header(HttpResponseMessage r, string name)
             {
@@ -710,6 +712,7 @@ namespace Spork
                 ResultUrl = string.IsNullOrEmpty(r.ResultUrl) ? null : r.ResultUrl,
                 CreditsRemaining = LongOrNull(r.CreditsRemaining),
                 IdempotentReplay = r.IdempotentReplay,
+                PartialLoad = r.PartialLoad,
             };
         }
 

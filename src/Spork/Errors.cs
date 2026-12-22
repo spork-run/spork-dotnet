@@ -78,6 +78,9 @@ namespace Spork
 
         /// <summary>True when the API replayed a previous result for the same <c>Idempotency-Key</c> (no new charge).</summary>
         public bool IdempotentReplay { get; set; }
+
+        /// <summary>True when the page was still loading at the wait limit (<c>X-Partial-Load</c>).</summary>
+        public bool PartialLoad { get; set; }
     }
 
     /// <summary>Raw text, SRT or VTT returned by the <c>TranscribeRawAsync</c> methods.</summary>
